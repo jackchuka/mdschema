@@ -18,6 +18,11 @@
           "description": "Maximum allowed blocks"
         }
       },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
+        }
+      },
       "additionalProperties": false,
       "type": "object"
     },
@@ -30,6 +35,11 @@
         "max": {
           "type": "integer",
           "description": "Maximum occurrences allowed (0 = unlimited)"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
         }
       },
       "additionalProperties": false,
@@ -70,6 +80,11 @@
           "description": "Field definitions"
         }
       },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
+        }
+      },
       "additionalProperties": false,
       "type": "object"
     },
@@ -97,6 +112,11 @@
           "description": "Allowed values (for arrays, applies to each element)"
         }
       },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
+        }
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -122,6 +142,11 @@
           "description": "Maximum heading depth (1-6)"
         }
       },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
+        }
+      },
       "additionalProperties": false,
       "type": "object"
     },
@@ -145,6 +170,11 @@
           },
           "type": "array",
           "description": "Allowed formats (png, jpg, gif, etc.)"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
         }
       },
       "additionalProperties": false,
@@ -181,6 +211,11 @@
           },
           "type": "array",
           "description": "Block links to these domains"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
         }
       },
       "additionalProperties": false,
@@ -224,6 +259,11 @@
                         "description": "Regex pattern to match"
                       }
                     },
+                    "patternProperties": {
+                      "^x-": {
+                        "description": "Extension key for your own metadata; ignored by mdschema"
+                      }
+                    },
                     "additionalProperties": false,
                     "type": "object",
                     "description": "Regex pattern to match"
@@ -248,6 +288,11 @@
                         "description": "Regex pattern that must NOT appear"
                       }
                     },
+                    "patternProperties": {
+                      "^x-": {
+                        "description": "Extension key for your own metadata; ignored by mdschema"
+                      }
+                    },
                     "additionalProperties": false,
                     "type": "object",
                     "description": "Regex pattern that must not appear"
@@ -259,9 +304,19 @@
               "description": "Text no item may contain"
             }
           },
+          "patternProperties": {
+            "^x-": {
+              "description": "Extension key for your own metadata; ignored by mdschema"
+            }
+          },
           "additionalProperties": false,
           "type": "object",
           "description": "Text rules applied to each top-level item"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
         }
       },
       "additionalProperties": false,
@@ -276,6 +331,11 @@
         "max": {
           "type": "integer",
           "description": "Maximum paragraphs"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
         }
       },
       "additionalProperties": false,
@@ -301,6 +361,11 @@
         "frontmatter": {
           "$ref": "#/$defs/FrontmatterConfig",
           "description": "YAML frontmatter validation"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
         }
       },
       "additionalProperties": false,
@@ -458,6 +523,11 @@
               "description": "Paragraph count constraints"
             }
           },
+          "patternProperties": {
+            "^x-": {
+              "description": "Extension key for your own metadata; ignored by mdschema"
+            }
+          },
           "additionalProperties": false,
           "type": "object",
           "description": "Structure element with heading pattern and validation rules"
@@ -487,6 +557,11 @@
           "description": "Headers that must exist"
         }
       },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
+        }
+      },
       "additionalProperties": false,
       "type": "object"
     },
@@ -499,6 +574,11 @@
         "max": {
           "type": "integer",
           "description": "Maximum words"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension key for your own metadata; ignored by mdschema"
         }
       },
       "additionalProperties": false,

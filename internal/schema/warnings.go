@@ -24,8 +24,19 @@ var opaqueTypes = map[reflect.Type]bool{
 	reflect.TypeOf(ForbiddenTextPattern{}): true,
 }
 
+// ExtensionKeyPrefix marks a schema key as user metadata, following the
+// OpenAPI convention for specification extensions. Keys with this prefix are
+// accepted on any mapping and ignored by validation.
+const ExtensionKeyPrefix = "x-"
+
+// IsExtensionKey reports whether key is a user extension ("x-...") key.
+func IsExtensionKey(key string) bool {
+	return strings.HasPrefix(key, ExtensionKeyPrefix)
+}
+
 // checkUnknownKeys walks the raw YAML node tree in parallel with the Schema
 // type graph and reports mapping keys that have no corresponding yaml tag.
+// Extension keys ("x-...") are skipped, along with everything under them.
 func checkUnknownKeys(data []byte) ([]Warning, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -56,6 +67,9 @@ func walkNode(node *yaml.Node, t reflect.Type, warnings *[]Warning) {
 		for i := 0; i+1 < len(node.Content); i += 2 {
 			keyNode := node.Content[i]
 			valNode := node.Content[i+1]
+			if IsExtensionKey(keyNode.Value) {
+				continue
+			}
 			ft, ok := allowed[keyNode.Value]
 			if !ok {
 				*warnings = append(*warnings, Warning{
