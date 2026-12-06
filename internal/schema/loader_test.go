@@ -272,3 +272,40 @@ func TestLoadSchemaWithListItems(t *testing.T) {
 		t.Errorf("forbidden_text entry not decoded: %+v", items.ForbiddenText)
 	}
 }
+
+func TestLoadOrdered(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".mdschema.yml")
+	content := `ordered: false
+structure:
+  - heading: "# Title"
+    ordered: false
+    children:
+      - heading: "## A"
+        ordered: true
+      - heading: "## B"
+`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	s, warnings, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("Load() warnings = %+v, want none", warnings)
+	}
+	if s.StructureOrdered() {
+		t.Error("StructureOrdered() = true, want false")
+	}
+	title := s.Structure[0]
+	if title.ChildrenOrdered() {
+		t.Error("ChildrenOrdered() on # Title = true, want false")
+	}
+	if !title.Children[0].ChildrenOrdered() {
+		t.Error("ChildrenOrdered() with ordered: true = false, want true")
+	}
+	if !title.Children[1].ChildrenOrdered() {
+		t.Error("ChildrenOrdered() defaults to true")
+	}
+}

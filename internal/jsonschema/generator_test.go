@@ -100,3 +100,30 @@ func TestGenerateSchemaStructureElementHasOneOf(t *testing.T) {
 		t.Error("StructureElement missing oneOf for union type support")
 	}
 }
+
+func TestGenerateSchemaHasOrdered(t *testing.T) {
+	schemaBytes, err := Generate()
+	if err != nil {
+		t.Fatalf("Generate() error = %v", err)
+	}
+
+	var parsed map[string]any
+	if err := json.Unmarshal(schemaBytes, &parsed); err != nil {
+		t.Fatalf("Generated schema is not valid JSON: %v", err)
+	}
+
+	defs := parsed["$defs"].(map[string]any)
+	rootProps := defs["Schema"].(map[string]any)["properties"].(map[string]any)
+	elementProps := defs["StructureElement"].(map[string]any)["oneOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)
+
+	for name, props := range map[string]map[string]any{"Schema": rootProps, "StructureElement": elementProps} {
+		ordered, ok := props["ordered"].(map[string]any)
+		if !ok {
+			t.Errorf("%s missing ordered property", name)
+			continue
+		}
+		if ordered["type"] != "boolean" || ordered["default"] != true {
+			t.Errorf("%s.ordered = %v, want boolean with default true", name, ordered)
+		}
+	}
+}

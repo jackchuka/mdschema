@@ -1,0 +1,15 @@
+# Sections mirror the fields of a record, so they may appear in any order.
+ordered: false
+structure:
+  - heading: { pattern: "# .*" }
+    ordered: false
+    children:
+      - heading: "## Identity"
+      - heading: "## Goals"
+        lists: [{ min: 1 }]
+      - heading: "## Notes"
+        optional: true
+      - heading: { pattern: "## Link: .*" }
+        count: { min: 0, max: 0 }
+  - heading: "# Appendix"
+    optional: true

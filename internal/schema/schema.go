@@ -11,6 +11,9 @@ type Schema struct {
 	// Document structure with embedded section rules
 	Structure []StructureElement `yaml:"structure,omitempty" json:"structure,omitempty" hc:"Document structure defines required/optional sections and their validation rules"`
 
+	// Ordered controls whether top-level structure elements must appear in schema order (default: true)
+	Ordered *bool `yaml:"ordered,omitempty" json:"ordered,omitempty" hc:"Top-level structure elements must appear in schema order; set false to allow any order" jsonschema:"default=true"`
+
 	// Global link validation rules
 	Links *LinkRule `yaml:"links,omitempty" json:"links,omitempty" hc:"Global link validation settings"`
 
@@ -64,11 +67,27 @@ type StructureElement struct {
 	// AllowAdditional permits extra subsections not defined in children
 	AllowAdditional bool `yaml:"allow_additional,omitempty" json:"allow_additional,omitempty" lc:"allow extra subsections not in schema"`
 
+	// Ordered controls whether children must appear in schema order (default: true).
+	// It applies to this element's direct children only.
+	Ordered *bool `yaml:"ordered,omitempty" json:"ordered,omitempty" lc:"children must appear in schema order; set false to allow any order"`
+
 	// Hierarchical children elements
 	Children []StructureElement `yaml:"children,omitempty" json:"children,omitempty" lc:"nested subsections"`
 
 	// Embedded section rules for validation within this element's scope
 	*SectionRules `yaml:",inline"`
+}
+
+// StructureOrdered reports whether top-level structure elements must appear in
+// schema order. It is true unless the schema sets `ordered: false`.
+func (s *Schema) StructureOrdered() bool {
+	return s.Ordered == nil || *s.Ordered
+}
+
+// ChildrenOrdered reports whether this element's children must appear in
+// schema order. It is true unless the element sets `ordered: false`.
+func (se StructureElement) ChildrenOrdered() bool {
+	return se.Ordered == nil || *se.Ordered
 }
 
 // UnmarshalYAML implements custom unmarshaling to support the new hierarchical syntax
@@ -108,6 +127,11 @@ func (StructureElement) JSONSchema() *jsonschema.Schema {
 	props.Set("count", &jsonschema.Schema{Ref: "#/$defs/CountConstraint", Description: "Occurrence constraints {min, max}"})
 	props.Set("severity", &jsonschema.Schema{Type: "string", Enum: []any{"error", "warning", "info"}, Description: "Violation severity: error, warning, or info"})
 	props.Set("allow_additional", &jsonschema.Schema{Type: "boolean", Description: "Allow extra subsections not in schema"})
+	props.Set("ordered", &jsonschema.Schema{
+		Type:        "boolean",
+		Default:     true,
+		Description: "Children must appear in schema order; set false to allow any order",
+	})
 	props.Set("children", &jsonschema.Schema{
 		Type:        "array",
 		Description: "Nested subsections",
