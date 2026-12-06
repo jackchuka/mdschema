@@ -747,3 +747,18 @@ func TestStructureRuleExprExactMatch(t *testing.T) {
 		t.Errorf("Exact match should pass, got %d violations: %v", len(violations), violations)
 	}
 }
+
+func TestCountBySeverity(t *testing.T) {
+	violations := []Violation{
+		NewViolation("structure", "a", 1, 1),
+		NewViolation("structure", "b", 1, 1).WithSeverity(SeverityWarning),
+		NewViolation("structure", "c", 1, 1).WithSeverity(SeverityWarning),
+		NewViolation("structure", "d", 1, 1).WithSeverity(SeverityInfo),
+		{Rule: "structure"}, // no severity set: counts as an error
+	}
+
+	errs, warnings, infos := CountBySeverity(violations)
+	if errs != 2 || warnings != 2 || infos != 1 {
+		t.Errorf("CountBySeverity() = (%d, %d, %d), want (2, 2, 1)", errs, warnings, infos)
+	}
+}
