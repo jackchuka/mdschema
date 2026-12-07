@@ -184,8 +184,9 @@ func (r *StructureRule) validateFirstHeadingIssues(ctx *vast.Context) []Violatio
 
 	violations := make([]Violation, 0)
 
-	// Check document root level
-	if len(ctx.Schema.Structure) > 0 && len(ctx.Tree.Document.Root.Children) > 0 {
+	// Check document root level. This is an order check, so an unordered
+	// scope (ordered: false) skips it.
+	if ctx.Schema.StructureOrdered() && len(ctx.Schema.Structure) > 0 && len(ctx.Tree.Document.Root.Children) > 0 {
 		firstExpected := ctx.Schema.Structure[0]
 		if !firstExpected.Optional {
 			firstActual := ctx.Tree.Document.Root.Children[0]
@@ -213,6 +214,9 @@ func (r *StructureRule) validateFirstHeadingIssues(ctx *vast.Context) []Violatio
 	// Check each bound node with children
 	ctx.Tree.WalkBound(func(n *vast.Node) bool {
 		if n.Section == nil || len(n.Element.Children) == 0 || len(n.Section.Children) == 0 {
+			return true
+		}
+		if !n.Element.ChildrenOrdered() {
 			return true
 		}
 
@@ -315,12 +319,14 @@ func (r *StructureRule) validateOrderingIssues(ctx *vast.Context) []Violation {
 
 	violations := make([]Violation, 0)
 
-	// Check ordering at root level
-	violations = append(violations, r.checkSiblingOrder(ctx.Tree.Roots, ctx.Tree.Document.Root.Children, ctx.Tree.Document.Path)...)
+	// Check ordering at root level, unless the root is unordered
+	if ctx.Schema.StructureOrdered() {
+		violations = append(violations, r.checkSiblingOrder(ctx.Tree.Roots, ctx.Tree.Document.Root.Children, ctx.Tree.Document.Path)...)
+	}
 
-	// Check ordering within each bound node
+	// Check ordering within each bound node whose children are ordered
 	ctx.Tree.WalkBound(func(n *vast.Node) bool {
-		if len(n.Children) > 0 && n.Section != nil {
+		if len(n.Children) > 0 && n.Section != nil && n.Element.ChildrenOrdered() {
 			violations = append(violations, r.checkSiblingOrder(n.Children, n.Section.Children, ctx.Tree.Document.Path)...)
 		}
 		return true
@@ -370,7 +376,11 @@ func (r *StructureRule) checkSiblingOrder(siblings []*vast.Node, sections []*par
 func (r *StructureRule) GenerateContent(builder *strings.Builder, element schema.StructureElement) bool {
 	// If this element has children, add ordering guidance
 	if len(element.Children) > 0 {
-		builder.WriteString("<!-- This section should contain the following subsections in order: -->\n")
+		if element.ChildrenOrdered() {
+			builder.WriteString("<!-- This section should contain the following subsections in order: -->\n")
+		} else {
+			builder.WriteString("<!-- This section should contain the following subsections in any order: -->\n")
+		}
 		for i, child := range element.Children {
 			status := "required"
 			if child.Optional {

@@ -350,6 +350,11 @@
           "type": "array",
           "description": "Document structure defines required/optional sections and their validation rules"
         },
+        "ordered": {
+          "type": "boolean",
+          "description": "Top-level structure elements must appear in schema order; set false to allow any order",
+          "default": true
+        },
         "links": {
           "$ref": "#/$defs/LinkRule",
           "description": "Global link validation settings"
@@ -426,6 +431,11 @@
             "allow_additional": {
               "type": "boolean",
               "description": "Allow extra subsections not in schema"
+            },
+            "ordered": {
+              "type": "boolean",
+              "description": "Children must appear in schema order; set false to allow any order",
+              "default": true
             },
             "children": {
               "items": {

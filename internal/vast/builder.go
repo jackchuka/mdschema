@@ -34,61 +34,12 @@ func (b *Builder) Build(doc *parser.Document, s *schema.Schema) *Tree {
 	boundSections := make(map[*parser.Section]bool)
 
 	// Build nodes for each top-level schema element
-	lastMatchedLine := 0
-	for i, element := range s.Structure {
-		if hasMultiMatch(element) {
-			// Multi-match: find all matching sections
-			maxMatches := getMaxMatches(element)
-			matches := b.findAllMatchesAfter(doc.Root.Children, element, boundSections, lastMatchedLine, maxMatches)
-
-			if len(matches) > 0 {
-				for j, match := range matches {
-					node := b.buildNode(element, match, nil, i, boundSections)
-					node.MatchCount = len(matches)
-					node.MatchIndex = j
-					tree.Roots = append(tree.Roots, node)
-					tree.AllNodes = append(tree.AllNodes, node)
-					b.collectAllNodes(node, &tree.AllNodes)
-					lastMatchedLine = match.StartLine
-				}
-			} else if getMinMatches(element) > 0 {
-				// No matches found but element is required - create unbound node
-				node := &Node{
-					Element:    element,
-					Section:    nil,
-					Parent:     nil,
-					IsBound:    false,
-					Order:      i,
-					MatchCount: 0,
-				}
-				tree.Roots = append(tree.Roots, node)
-				tree.AllNodes = append(tree.AllNodes, node)
-				b.buildUnboundChildren(node, element.Children, boundSections)
-			}
-		} else {
-			// Single match: existing behavior
-			match := b.findFirstMatchAfter(doc.Root.Children, element, boundSections, lastMatchedLine)
-
-			if match != nil {
-				node := b.buildNode(element, match, nil, i, boundSections)
-				tree.Roots = append(tree.Roots, node)
-				tree.AllNodes = append(tree.AllNodes, node)
-				b.collectAllNodes(node, &tree.AllNodes)
-				lastMatchedLine = match.StartLine
-			} else {
-				// If no match, create an unbound node
-				node := &Node{
-					Element: element,
-					Section: nil,
-					Parent:  nil,
-					IsBound: false,
-					Order:   i,
-				}
-				tree.Roots = append(tree.Roots, node)
-				tree.AllNodes = append(tree.AllNodes, node)
-				// Also build unbound children for this unbound node
-				b.buildUnboundChildren(node, element.Children, boundSections)
-			}
+	roots := b.bindScope(s.Structure, doc.Root.Children, nil, s.StructureOrdered(), boundSections)
+	for _, node := range roots {
+		tree.Roots = append(tree.Roots, node)
+		tree.AllNodes = append(tree.AllNodes, node)
+		if node.IsBound {
+			b.collectAllNodes(node, &tree.AllNodes)
 		}
 	}
 
@@ -116,62 +67,117 @@ func (b *Builder) buildNode(element schema.StructureElement, section *parser.Sec
 
 	// Build children for THIS specific section
 	if section != nil && len(element.Children) > 0 {
+		node.Children = b.bindScope(element.Children, section.Children, node, element.ChildrenOrdered(), boundSections)
+	}
+
+	return node
+}
+
+// bindScope binds the schema elements of one scope (the root structure, or one
+// element's children) to the sibling sections of that scope, and returns the
+// resulting nodes in schema order.
+func (b *Builder) bindScope(elements []schema.StructureElement, sections []*parser.Section, parent *Node, ordered bool, boundSections map[*parser.Section]bool) []*Node {
+	matches := make([][]*parser.Section, len(elements))
+	if ordered {
+		// Each element only looks past the last section bound before it.
 		lastMatchedLine := 0
-		for i, childElement := range element.Children {
-			if hasMultiMatch(childElement) {
-				// Multi-match child: find all matching sections
-				maxMatches := getMaxMatches(childElement)
-				childMatches := b.findAllMatchesAfter(section.Children, childElement, boundSections, lastMatchedLine, maxMatches)
+		for i, element := range elements {
+			matches[i] = b.findMatchesAfter(sections, element, boundSections, lastMatchedLine)
+			if n := len(matches[i]); n > 0 {
+				lastMatchedLine = matches[i][n-1].StartLine
+			}
+		}
+	} else {
+		matches = b.assignUnordered(sections, elements, boundSections)
+	}
 
-				if len(childMatches) > 0 {
-					for j, childMatch := range childMatches {
-						childNode := b.buildNode(childElement, childMatch, node, i, boundSections)
-						childNode.MatchCount = len(childMatches)
-						childNode.MatchIndex = j
-						node.Children = append(node.Children, childNode)
-						lastMatchedLine = childMatch.StartLine
-					}
-				} else if getMinMatches(childElement) > 0 {
-					// No matches but required - create unbound node
-					childNode := &Node{
-						Element:    childElement,
-						Section:    nil,
-						Parent:     node,
-						IsBound:    false,
-						Order:      i,
-						Children:   make([]*Node, 0),
-						MatchCount: 0,
-					}
-					node.Children = append(node.Children, childNode)
-					b.buildUnboundChildren(childNode, childElement.Children, boundSections)
-				}
-			} else {
-				// Single match child: existing behavior
-				childMatch := b.findFirstMatchAfter(section.Children, childElement, boundSections, lastMatchedLine)
+	nodes := make([]*Node, 0, len(elements))
+	for i, element := range elements {
+		nodes = append(nodes, b.buildNodes(element, matches[i], parent, i, boundSections)...)
+	}
+	return nodes
+}
 
-				if childMatch != nil {
-					childNode := b.buildNode(childElement, childMatch, node, i, boundSections)
-					node.Children = append(node.Children, childNode)
-					lastMatchedLine = childMatch.StartLine
-				} else {
-					// If no match, create an unbound node
-					childNode := &Node{
-						Element:  childElement,
-						Section:  nil,
-						Parent:   node,
-						IsBound:  false,
-						Order:    i,
-						Children: make([]*Node, 0),
-					}
-					node.Children = append(node.Children, childNode)
-					// Recursively build unbound children
-					b.buildUnboundChildren(childNode, childElement.Children, boundSections)
-				}
+// assignUnordered assigns sections to the elements of an unordered scope.
+// A heading can match several entries (e.g. "## Goals" and {pattern: "## .*"}),
+// so assignment is deterministic: elements with a literal heading claim their
+// sections first, then the remaining elements in schema order. Each element
+// takes the earliest unclaimed matching sections in document order, up to its
+// maximum count.
+func (b *Builder) assignUnordered(sections []*parser.Section, elements []schema.StructureElement, boundSections map[*parser.Section]bool) [][]*parser.Section {
+	matches := make([][]*parser.Section, len(elements))
+	claimed := make(map[*parser.Section]bool)
+	claim := func(i int) {
+		maxMatches := getMaxMatches(elements[i])
+		for _, section := range sections {
+			if maxMatches > 0 && len(matches[i]) >= maxMatches {
+				return
+			}
+			if boundSections[section] || claimed[section] || section.Heading == nil {
+				continue
+			}
+			if b.matcher.MatchesHeading(section.Heading, elements[i].Heading, b.filename) {
+				matches[i] = append(matches[i], section)
+				claimed[section] = true
 			}
 		}
 	}
 
-	return node
+	for i, element := range elements {
+		if element.Heading.Literal != "" {
+			claim(i)
+		}
+	}
+	for i, element := range elements {
+		if element.Heading.Literal == "" {
+			claim(i)
+		}
+	}
+	return matches
+}
+
+// findMatchesAfter finds the sections an element binds to in an ordered scope:
+// all matches up to the element's maximum for multi-match elements, otherwise
+// at most the first match.
+func (b *Builder) findMatchesAfter(sections []*parser.Section, element schema.StructureElement, boundSections map[*parser.Section]bool, minLine int) []*parser.Section {
+	if hasMultiMatch(element) {
+		return b.findAllMatchesAfter(sections, element, boundSections, minLine, getMaxMatches(element))
+	}
+	if match := b.findFirstMatchAfter(sections, element, boundSections, minLine); match != nil {
+		return []*parser.Section{match}
+	}
+	return nil
+}
+
+// buildNodes builds the nodes for one element from the sections it matched.
+// With no matches it builds an unbound node, except for a multi-match element
+// that requires none.
+func (b *Builder) buildNodes(element schema.StructureElement, matches []*parser.Section, parent *Node, order int, boundSections map[*parser.Section]bool) []*Node {
+	if len(matches) == 0 {
+		if hasMultiMatch(element) && getMinMatches(element) == 0 {
+			return nil
+		}
+		node := &Node{
+			Element:  element,
+			Parent:   parent,
+			IsBound:  false,
+			Order:    order,
+			Children: make([]*Node, 0),
+		}
+		b.buildUnboundChildren(node, element.Children, boundSections)
+		return []*Node{node}
+	}
+
+	nodes := make([]*Node, 0, len(matches))
+	for j, match := range matches {
+		node := b.buildNode(element, match, parent, order, boundSections)
+		if hasMultiMatch(element) {
+			node.MatchCount = len(matches)
+			node.MatchIndex = j
+		}
+		nodes = append(nodes, node)
+	}
+	return nodes
 }
 
 // buildUnboundChildren creates unbound child nodes for a schema element with no matching section.

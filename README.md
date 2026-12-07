@@ -113,7 +113,8 @@ Every command accepts `--schema <path>` (default: `.mdschema.yml`).
 A schema has one `structure` tree plus optional document-wide rules:
 
 ```yaml
-structure: [...] # expected sections, in order
+structure: [...] # expected sections, in order (unless ordered: false)
+ordered: true # set false to allow top-level sections in any order
 heading_rules: { ... } # heading levels and uniqueness
 links: { ... } # link validation
 frontmatter: { ... } # YAML frontmatter validation
@@ -130,8 +131,9 @@ Each entry in `structure` (and in any `children`) describes one section:
 | `optional`         | Section may be omitted (default `false`)                               |
 | `count`            | Repeatable section: `{min: 1, max: 0}` (`0` = unlimited)               |
 | `allow_additional` | Allow subsections not listed in `children` (default `false`)           |
+| `ordered`          | `children` must appear in schema order (default `true`)                |
 | `severity`         | `error` (default), `warning`, or `info`; see [Severity](#severity)     |
-| `children`         | Nested subsections, in order                                           |
+| `children`         | Nested subsections, in order unless `ordered: false`                   |
 
 …and these content rules, checked inside that section:
 
@@ -144,6 +146,28 @@ Each entry in `structure` (and in any `children`) describes one section:
 | `tables`         | `[{min: 1, min_columns: 2, required_headers: [Name]}]` |
 | `lists`          | `[{min: 1, type: ordered, min_items: 3}]`              |
 | `word_count`     | `{min: 50, max: 500}`                                  |
+
+### Unordered Sections
+
+By default, sections must appear in the order the schema lists them. Set `ordered: false` on an entry to let its `children` appear in any order, or at the top level of the schema to do the same for `structure` itself:
+
+```yaml
+ordered: false # top-level sections in any order
+structure:
+  - heading: { pattern: "# .*" }
+    ordered: false # these children in any order
+    children:
+      - heading: "## Identity"
+      - heading: "## Goals"
+      - heading: "## Notes"
+        optional: true
+      - heading: { pattern: "## Link: .*" }
+        count: { min: 0, max: 0 }
+```
+
+- A scope is either ordered or unordered. `ordered` applies to the entry's direct `children` only, so a nested entry stays ordered unless it sets `ordered: false` too.
+- `optional`, `count` and `allow_additional` work the same way; only the order check is skipped.
+- When a heading matches more than one entry, entries with a literal heading (`heading: "## Goals"`) take their matches first, then regex and `expr` entries in schema order. Each entry takes the earliest matching headings not already taken, up to its `count.max`.
 
 ### Severity
 

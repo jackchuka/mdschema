@@ -63,6 +63,21 @@ func TestStructureValidation(t *testing.T) {
 			ExpectedRule: "structure",
 		},
 
+		// ordered: false
+		{
+			Name:       "unordered sections in any order",
+			FilePath:   testdataDir + "unordered/valid_shuffled.md",
+			SchemaPath: testdataDir + "unordered/.mdschema.yml",
+			ShouldPass: true,
+		},
+		{
+			Name:         "unordered sections still required",
+			FilePath:     testdataDir + "unordered/invalid_missing_identity.md",
+			SchemaPath:   testdataDir + "unordered/.mdschema.yml",
+			ShouldPass:   false,
+			ExpectedRule: "structure",
+		},
+
 		// No structure defined — should not produce structure violations
 		{
 			Name:       "no structure violations when structure is omitted from schema",
