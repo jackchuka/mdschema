@@ -194,3 +194,60 @@ heading_rules:
 		t.Fatalf("expected 0 warnings, got %+v", warnings)
 	}
 }
+
+func TestExtensionKeysAreIgnored(t *testing.T) {
+	data := []byte(`x-owner: docs-team
+structure:
+  - heading: "## Overview"
+    x-level: recommended
+    x-notes:
+      source: record.json
+      fields: [a, b]
+    count: { min: 1, x-why: "at least one" }
+    lists:
+      - min: 1
+        x-hint: bullets
+        items:
+          x-hint: each item
+links:
+  validate_internal: true
+  x-comment: anchors only
+heading_rules:
+  x-comment: none
+frontmatter:
+  x-comment: none
+  fields:
+    - name: title
+      x-label: Title
+`)
+	warnings, err := checkUnknownKeys(data)
+	if err != nil {
+		t.Fatalf("checkUnknownKeys() error: %v", err)
+	}
+	if len(warnings) != 0 {
+		t.Fatalf("expected no warnings for x- keys, got %+v", warnings)
+	}
+}
+
+func TestExtensionPrefixIsExact(t *testing.T) {
+	// Only a literal "x-" prefix is an extension key; "x_", "X-" and a bare
+	// "x" are still reported, so typos are not silently swallowed.
+	data := []byte("x_owner: a\nX-owner: b\nx: c\nstructure: []\n")
+	warnings, err := checkUnknownKeys(data)
+	if err != nil {
+		t.Fatalf("checkUnknownKeys() error: %v", err)
+	}
+	want := []string{
+		`unknown key "x_owner" (ignored)`,
+		`unknown key "X-owner" (ignored)`,
+		`unknown key "x" (ignored)`,
+	}
+	if len(warnings) != len(want) {
+		t.Fatalf("expected %d warnings, got %+v", len(want), warnings)
+	}
+	for i, w := range want {
+		if warnings[i].Message != w {
+			t.Errorf("warning %d = %q, want %q", i, warnings[i].Message, w)
+		}
+	}
+}

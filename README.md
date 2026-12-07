@@ -257,6 +257,17 @@ frontmatter:
 - **Enums:** with `type: array`, every element must be listed. Entries are checked against the declared `type`/`format` when the schema loads, so an enum no value could satisfy (e.g. `{ type: number, enum: [low, high] }`) is reported as a schema warning.
 - **Nested keys:** `metadata.author` validates `author` under `metadata`. Escape a literal dot with a backslash: `name: "weird\\.key"`.
 
+### Extension Keys
+
+Keys starting with `x-` are yours: mdschema ignores them anywhere in the schema, without an "unknown key" warning, and the [JSON Schema](#editor-support) accepts them too. Use them to carry your own metadata (the [OpenAPI](https://spec.openapis.org/oas/latest.html#specification-extensions) convention):
+
+```yaml
+x-schema-version: 3
+structure:
+  - heading: "## Goals"
+    x-source-field: goals
+```
+
 ## GitHub Action
 
 ```yaml
