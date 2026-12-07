@@ -99,7 +99,7 @@ go build -o mdschema ./cmd/mdschema
 
 | Command                  | Description                                              |
 | ------------------------ | -------------------------------------------------------- |
-| `mdschema check [globs]` | Validate files against the schema; exits 1 on violation  |
+| `mdschema check [globs]` | Validate files against the schema; exits 1 on errors     |
 | `mdschema generate`      | Print (or `-o` save) a Markdown template from the schema |
 | `mdschema init`          | Create a starter `.mdschema.yml`                         |
 | `mdschema derive <file>` | Infer a schema from an existing document                 |
@@ -130,6 +130,7 @@ Each entry in `structure` (and in any `children`) describes one section:
 | `optional`         | Section may be omitted (default `false`)                               |
 | `count`            | Repeatable section: `{min: 1, max: 0}` (`0` = unlimited)               |
 | `allow_additional` | Allow subsections not listed in `children` (default `false`)           |
+| `severity`         | `error` (default), `warning`, or `info`; see [Severity](#severity)     |
 | `children`         | Nested subsections, in order                                           |
 
 …and these content rules, checked inside that section:
@@ -143,6 +144,28 @@ Each entry in `structure` (and in any `children`) describes one section:
 | `tables`         | `[{min: 1, min_columns: 2, required_headers: [Name]}]` |
 | `lists`          | `[{min: 1, type: ordered, min_items: 3}]`              |
 | `word_count`     | `{min: 50, max: 500}`                                  |
+
+### Severity
+
+`severity` sets how a section's structure violations are reported: the section is missing, matches too few or too many times (`count`), or is out of order.
+
+```yaml
+structure:
+  - heading: "# Project"
+    children:
+      - heading: "## Goals"
+        severity: warning # report if missing, but don't fail
+      - heading: "## Notes"
+        severity: info
+```
+
+`check` exits 1 only when there is at least one `error`. Warnings and info are reported but exit 0, unless you pass `--max-warnings N`, which also fails the run when there are more than `N` warnings (as in ESLint). `--max-warnings 0` fails on any warning; the default, `-1`, never does.
+
+```bash
+mdschema check "docs/**/*.md" --max-warnings 0
+```
+
+Content rules inside a section (`required_text`, `code_blocks`, …) and unexpected sections are always errors.
 
 ### List Items
 
