@@ -52,3 +52,19 @@ func (v Violation) Error() string {
 func (v Violation) Position() string {
 	return fmt.Sprintf("%s:%d:%d", v.Path, v.Line, v.Column)
 }
+
+// CountBySeverity counts violations per severity. A violation with no
+// severity set counts as an error, matching NewViolation's default.
+func CountBySeverity(violations []Violation) (errors, warnings, infos int) {
+	for _, v := range violations {
+		switch v.Severity {
+		case SeverityWarning:
+			warnings++
+		case SeverityInfo:
+			infos++
+		default:
+			errors++
+		}
+	}
+	return errors, warnings, infos
+}

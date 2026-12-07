@@ -99,7 +99,7 @@ go build -o mdschema ./cmd/mdschema
 
 | Command                  | Description                                              |
 | ------------------------ | -------------------------------------------------------- |
-| `mdschema check [globs]` | Validate files against the schema; exits 1 on violation  |
+| `mdschema check [globs]` | Validate files against the schema; exits 1 on errors     |
 | `mdschema generate`      | Print (or `-o` save) a Markdown template from the schema |
 | `mdschema init`          | Create a starter `.mdschema.yml`                         |
 | `mdschema derive <file>` | Infer a schema from an existing document                 |
@@ -132,6 +132,7 @@ Each entry in `structure` (and in any `children`) describes one section:
 | `count`            | Repeatable section: `{min: 1, max: 0}` (`0` = unlimited)               |
 | `allow_additional` | Allow subsections not listed in `children` (default `false`)           |
 | `ordered`          | `children` must appear in schema order (default `true`)                |
+| `severity`         | `error` (default), `warning`, or `info`; see [Severity](#severity)     |
 | `children`         | Nested subsections, in order unless `ordered: false`                   |
 
 …and these content rules, checked inside that section:
@@ -167,6 +168,28 @@ structure:
 - A scope is either ordered or unordered. `ordered` applies to the entry's direct `children` only, so a nested entry stays ordered unless it sets `ordered: false` too.
 - `optional`, `count` and `allow_additional` work the same way; only the order check is skipped.
 - When a heading matches more than one entry, entries with a literal heading (`heading: "## Goals"`) take their matches first, then regex and `expr` entries in schema order. Each entry takes the earliest matching headings not already taken, up to its `count.max`.
+
+### Severity
+
+`severity` sets how a section's structure violations are reported: the section is missing, matches too few or too many times (`count`), or is out of order.
+
+```yaml
+structure:
+  - heading: "# Project"
+    children:
+      - heading: "## Goals"
+        severity: warning # report if missing, but don't fail
+      - heading: "## Notes"
+        severity: info
+```
+
+`check` exits 1 only when there is at least one `error`. Warnings and info are reported but exit 0, unless you pass `--max-warnings N`, which also fails the run when there are more than `N` warnings (as in ESLint). `--max-warnings 0` fails on any warning; the default, `-1`, never does.
+
+```bash
+mdschema check "docs/**/*.md" --max-warnings 0
+```
+
+Content rules inside a section (`required_text`, `code_blocks`, …) and unexpected sections are always errors.
 
 ### List Items
 
@@ -257,6 +280,17 @@ frontmatter:
 - **Formats:** `date` (YYYY-MM-DD), `email`, `url`
 - **Enums:** with `type: array`, every element must be listed. Entries are checked against the declared `type`/`format` when the schema loads, so an enum no value could satisfy (e.g. `{ type: number, enum: [low, high] }`) is reported as a schema warning.
 - **Nested keys:** `metadata.author` validates `author` under `metadata`. Escape a literal dot with a backslash: `name: "weird\\.key"`.
+
+### Extension Keys
+
+Keys starting with `x-` are yours: mdschema ignores them anywhere in the schema, without an "unknown key" warning, and the [JSON Schema](#editor-support) accepts them too. Use them to carry your own metadata (the [OpenAPI](https://spec.openapis.org/oas/latest.html#specification-extensions) convention):
+
+```yaml
+x-schema-version: 3
+structure:
+  - heading: "## Goals"
+    x-source-field: goals
+```
 
 ## GitHub Action
 

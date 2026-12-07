@@ -53,10 +53,22 @@ func (r *TextReporter) Report(violations []rules.Violation) error {
 	}
 
 	// Summary
-	_, _ = fmt.Fprintf(r.writer, r.formatError("✗ Found %d violation(s) in %d file(s)\n"),
-		len(violations), len(fileViolations))
+	_, _ = fmt.Fprintln(r.writer, r.formatSummary(violations, len(fileViolations)))
 
 	return nil
+}
+
+// formatSummary counts violations by severity. The summary is red only when
+// there are errors, since warnings and info alone do not fail a check.
+func (r *TextReporter) formatSummary(violations []rules.Violation, fileCount int) string {
+	errors, warnings, infos := rules.CountBySeverity(violations)
+
+	msg := fmt.Sprintf("Found %d violation(s) in %d file(s): %d error(s), %d warning(s), %d info",
+		len(violations), fileCount, errors, warnings, infos)
+	if errors > 0 {
+		return r.formatError("✗ " + msg)
+	}
+	return r.formatWarning("⚠ " + msg)
 }
 
 func (r *TextReporter) formatViolation(v rules.Violation) string {

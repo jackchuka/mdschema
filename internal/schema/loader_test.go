@@ -309,3 +309,22 @@ structure:
 		t.Error("ChildrenOrdered() defaults to true")
 	}
 }
+
+func TestLoadIgnoresExtensionKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".mdschema.yml")
+	content := "x-version: 2\nstructure:\n  - heading: \"## Goals\"\n    x-level: recommended\n    optional: true\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	s, warnings, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("Load() warnings = %+v, want none", warnings)
+	}
+	if len(s.Structure) != 1 || !s.Structure[0].Optional {
+		t.Errorf("Load() did not decode the schema around the x- keys: %+v", s.Structure)
+	}
+}
